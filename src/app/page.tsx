@@ -1,69 +1,93 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+
+function getCountdown(now: Date) {
+  const year = now.getFullYear();
+  const christmas = new Date(year, 11, 25);
+  const isChristmas = now.getMonth() === 11 && now.getDate() === 25;
+  const target = now > christmas && !isChristmas
+    ? new Date(year + 1, 11, 25)
+    : christmas;
+  const seconds = isChristmas ? 0 : Math.max(0, Math.ceil((target.getTime() - now.getTime()) / 1000));
+
+  return {
+    year: target.getFullYear(),
+    isChristmas,
+    values: [
+      Math.floor(seconds / 86400),
+      Math.floor(seconds / 3600) % 24,
+      Math.floor(seconds / 60) % 60,
+      seconds % 60,
+    ],
+  };
+}
+
+const labels = ["Días", "Horas", "Minutos", "Segundos"];
+const trees = [
+  [1, 21, 145], [7, 3, 192], [13, 28, 103], [19, -5, 124],
+  [25, 43, 73], [31, 20, 58], [68, 34, 64], [75, 14, 97],
+  [82, 45, 88], [88, 9, 152], [95, 30, 174], [100, -9, 212],
+];
 
 export default function Home() {
+  const [countdown, setCountdown] = useState<ReturnType<typeof getCountdown>>();
+  const [snow, setSnow] = useState(true);
+
+  useEffect(() => {
+    const update = () => setCountdown(getCountdown(new Date()));
+    const initial = window.setTimeout(update, 0);
+    const timer = window.setInterval(update, 1000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="scene">
+      <div className="sky" aria-hidden="true">
+        {Array.from({ length: 60 }, (_, index) => (
+          <i className="star" key={index} style={{
+            left: `${(index * 67.31) % 100}%`,
+            top: `${(index * 29.37) % 93}%`,
+            opacity: 0.25 + (index % 5) * 0.15,
+            width: index % 9 === 0 ? 4 : 2,
+          }} />
+        ))}
+      </div>
+      {snow && <div className="snow" aria-hidden="true" />}
+      <div className="landscape" aria-hidden="true">
+        {trees.map(([left, bottom, height]) => (
+          <i className="tree" key={left} style={{ left: `${left}%`, bottom, height }} />
+        ))}
+        <div className="hill" />
+      </div>
+
+      <header className="top">
+        <span className="brand"><span aria-hidden="true">✷</span> Navidad</span>
+        <button type="button" className="snow-toggle" aria-pressed={snow} onClick={() => setSnow(!snow)}>
+          <span aria-hidden="true">❄</span> Nieve
+        </button>
+      </header>
+
+      <section className="countdown" aria-labelledby="title">
+        <div className="emblem" aria-hidden="true">✦</div>
+        <p className="date">
+          <time dateTime={countdown ? `${countdown.year}-12-25` : undefined}>
+            25 de diciembre{countdown ? ` de ${countdown.year}` : ""}
+          </time>
+        </p>
+        <h1 id="title">{countdown?.isChristmas ? "¡Feliz" : "Cuenta regresiva"} <em>{countdown?.isChristmas ? "Navidad!" : "para Navidad"}</em></h1>
+        <ul className="timer" aria-label="Tiempo restante">
+          {labels.map((label, index) => (
+            <li className="tile" key={label}>
+              <span className="number">{countdown ? String(countdown.values[index]).padStart(2, "0") : "–"}</span>
+              <span className="label">{label}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </main>
   );
 }
