@@ -1,146 +1,110 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
-const jokeUrl = "https://v2.jokeapi.dev/joke/Christmas?lang=es&safe-mode";
-const localJokes = [
-  ["¿Por qué el abeto nunca llega tarde?", "Porque siempre sale con tiempo de sobra para echar raíces."],
-  ["¿Qué pidió el muñeco de nieve para Navidad?", "Un abrazo… pero a distancia."],
-  ["¿Qué hace un reno cuando se pierde?", "Activa el GPS de su nariz."],
-];
+const endpoint = "https://www.thecocktaildb.com/api/json/v1/1/search.php?s=eggnog";
 
-type Joke = { lines: string[]; local?: boolean };
+type Drink = Record<string, string | null | undefined> & {
+  idDrink: string;
+  strDrink: string;
+};
 
-export function ChristmasJokes() {
-  const [joke, setJoke] = useState<Joke>();
-  const [loading, setLoading] = useState(false);
-  const [fallbackIndex, setFallbackIndex] = useState(0);
+type Recipes =
+  | { status: "loading" }
+  | { status: "error" }
+  | { status: "ready"; drinks: Drink[] };
 
-  async function loadJoke() {
-    setLoading(true);
-    try {
-      const response = await fetch(jokeUrl, { signal: AbortSignal.timeout(6000), cache: "no-store" });
-      if (!response.ok) throw new Error("JokeAPI no respondió correctamente");
+const ingredientNames: Record<string, string> = {
+  Sherry: "Jerez",
+  "Powdered sugar": "Azúcar glas",
+  Egg: "Huevo",
+  Milk: "Leche",
+  Nutmeg: "Nuez moscada",
+};
 
-      const result = await response.json();
-      if (result.error !== false || result.lang !== "es") throw new Error("Chiste no disponible");
-      if (result.type === "single" && typeof result.joke === "string") {
-        setJoke({ lines: [result.joke] });
-      } else if (result.type === "twopart" && typeof result.setup === "string" && typeof result.delivery === "string") {
-        setJoke({ lines: [result.setup, result.delivery] });
-      } else {
-        throw new Error("Formato de chiste desconocido");
+export function ChristmasCocktails() {
+  const [recipes, setRecipes] = useState<Recipes>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const request = new AbortController();
+    const timeout = window.setTimeout(() => request.abort(), 8000);
+    let active = true;
+
+    async function loadRecipes() {
+      try {
+        const response = await fetch(endpoint, { signal: request.signal });
+        if (!response.ok) throw new Error("Error de TheCocktailDB");
+        const data = await response.json() as { drinks: Drink[] | null };
+        if (active) setRecipes({ status: "ready", drinks: data.drinks ?? [] });
+      } catch {
+        if (active) setRecipes({ status: "error" });
+      } finally {
+        window.clearTimeout(timeout);
       }
-    } catch {
-      setJoke({ lines: localJokes[fallbackIndex], local: true });
-      setFallbackIndex((fallbackIndex + 1) % localJokes.length);
-    } finally {
-      setLoading(false);
     }
-  }
+
+    void loadRecipes();
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      request.abort();
+    };
+  }, [attempt]);
 
   return (
-    <section id="chistes" className="festive-section" aria-labelledby="jokes-title">
+    <section id="cocteles" className="festive-section" aria-labelledby="cocktails-title">
       <div className="festive-inner">
-        <span className="ornament" aria-hidden="true">✷</span>
-        <h2 id="jokes-title">Chistes navideños</h2>
-        <div className="joke-card">
-          <div role="status" className="joke-text">
-            {loading ? <p>Buscando un chiste…</p> : joke ? (
-              <>
-                {joke.lines.map((line, index) => <p key={index}>{line}</p>)}
-                {joke.local && <small>Chiste de reserva · No se obtuvo un chiste de JokeAPI</small>}
-              </>
-            ) : <p>¿Te cuento un chiste de Navidad?</p>}
+        <span className="ornament" aria-hidden="true">✦</span>
+        <h2 id="cocktails-title">Cócteles navideños</h2>
+        <p>Recetas de eggnog, el ponche de huevo tradicional de las fiestas.</p>
+
+        {recipes.status === "loading" && <p role="status">Cargando recetas…</p>}
+        {recipes.status === "error" && (
+          <div className="cocktail-status">
+            <p role="status">No se pudieron cargar las recetas.</p>
+            <button className="gold-button" type="button" onClick={() => {
+              setRecipes({ status: "loading" });
+              setAttempt((current) => current + 1);
+            }}>Reintentar</button>
           </div>
-          <button className="gold-button" type="button" onClick={loadJoke} disabled={loading}>
-            {joke ? "Otro chiste" : "Cuéntame un chiste"}
-          </button>
-        </div>
+        )}
+        {recipes.status === "ready" && (
+          recipes.drinks.length === 0
+            ? <p role="status">No se encontraron recetas de eggnog.</p>
+            : <div className="cocktail-list">{recipes.drinks.map((drink) => <CocktailCard key={drink.idDrink} drink={drink} />)}</div>
+        )}
+        <a className="back-top" href="#title">Volver al contador</a>
       </div>
     </section>
   );
 }
 
-const surprises = [
-  "Pon tu villancico favorito para inaugurar diciembre.",
-  "Prepara chocolate caliente con canela.",
-  "Escribe una tarjeta para alguien que extrañas.",
-  "Recorta un copo de nieve de papel y ponlo en la ventana.",
-  "Sal a ver las luces de tu barrio.",
-  "Busca una foto de otra Navidad y cuéntale a alguien su historia.",
-  "Hornea galletas y guarda unas para regalar.",
-  "Envuelve un regalo con papel que ya tengas en casa.",
-  "Elige una película navideña para ver en familia.",
-  "Dale las gracias a alguien por algo que hizo este año.",
-  "Haz una estrella de papel para el árbol.",
-  "Comparte tu mejor chiste navideño con un amigo.",
-  "Escoge un juguete o libro en buen estado para donar.",
-  "Arma una lista de canciones para la cena de Navidad.",
-  "Dibuja cómo sería un muñeco de nieve en tu ciudad.",
-  "Prepara una merienda para compartir.",
-  "Aprende un villancico nuevo y cántalo a tu manera.",
-  "Escribe tres cosas buenas que te pasaron este año.",
-  "Inventa un adorno con lo que tengas a mano.",
-  "Llama a alguien con quien hace tiempo no hablas.",
-  "Elige una receta familiar y pregunta por su historia.",
-  "Sorprende a alguien con una nota amable.",
-  "Deja lista una canción para mañana por la noche.",
-  "¡Feliz Nochebuena! Comparte un deseo para el año que viene.",
-];
-
-export function Advent() {
-  const [today, setToday] = useState<Date>();
-  const [selected, setSelected] = useState<number>();
-
-  useEffect(() => {
-    const update = () => setToday(new Date());
-    const initial = window.setTimeout(update, 0);
-    const clock = window.setInterval(update, 30_000);
-    return () => {
-      window.clearTimeout(initial);
-      window.clearInterval(clock);
-    };
-  }, []);
-
-  const december = today?.getMonth() === 11;
-  const openThrough = december && today ? Math.min(today.getDate(), 24) : 0;
-  const selectedDay = selected !== undefined && selected <= openThrough ? selected : undefined;
+function CocktailCard({ drink }: { drink: Drink }) {
+  const ingredients = Array.from({ length: 15 }, (_, index) => {
+    const name = drink[`strIngredient${index + 1}`]?.trim();
+    const measure = drink[`strMeasure${index + 1}`]?.trim();
+    return name ? [{ name: ingredientNames[name] ?? name, measure }] : [];
+  }).flat();
 
   return (
-    <section id="calendario" className="festive-section advent-section" aria-labelledby="advent-title">
-      <div className="festive-inner">
-        <span className="ornament" aria-hidden="true">✦</span>
-        <h2 id="advent-title">Calendario de Adviento</h2>
-        <p>Una sorpresa cada día, del 1 al 24 de diciembre.</p>
-        <div className="advent-grid" aria-label="Días de diciembre">
-          {surprises.map((_, index) => {
-            const day = index + 1;
-            const unlocked = day <= openThrough;
-            return (
-              <button
-                key={day}
-                type="button"
-                disabled={!unlocked}
-                aria-label={`${day} de diciembre${unlocked ? "" : ", cerrado"}`}
-                aria-pressed={selectedDay === day}
-                onClick={() => setSelected(day)}
-              >
-                <span aria-hidden="true">{unlocked ? "✦" : "·"}</span>
-                {day}
-              </button>
-            );
-          })}
-        </div>
-        <div className="advent-message" role="status">
-          {selectedDay ? (
-            <><strong>{selectedDay} de diciembre</strong><p>{surprises[selectedDay - 1]}</p></>
-          ) : (
-            <p>{today && !december ? "Las casillas se abren a partir del 1 de diciembre." : "Elige una casilla disponible para ver su sorpresa."}</p>
-          )}
-        </div>
-        <a className="back-top" href="#title">Volver al contador</a>
+    <article className="cocktail-card">
+      {drink.strDrinkThumb && (
+        <Image src={drink.strDrinkThumb} width={560} height={560} alt={drink.strDrink} unoptimized />
+      )}
+      <div className="cocktail-details">
+        {drink.strAlcoholic === "Alcoholic" && <span className="cocktail-label">Con alcohol</span>}
+        <h3>{drink.strDrink}</h3>
+        <h4>Ingredientes</h4>
+        <ul>
+          {ingredients.map(({ name, measure }, index) => (
+            <li key={index}><span>{name}</span>{measure && <span>{measure}</span>}</li>
+          ))}
+        </ul>
+        <h4>Preparación</h4>
+        <p lang={drink.strInstructionsES ? "es" : "en"}>{drink.strInstructionsES || drink.strInstructions}</p>
       </div>
-    </section>
+    </article>
   );
 }

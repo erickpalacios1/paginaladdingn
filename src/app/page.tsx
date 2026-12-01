@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Advent, ChristmasJokes } from "./christmas-extras";
+import { ChristmasCocktails } from "./christmas-extras";
 
 function getCountdown(now: Date) {
   const year = now.getFullYear();
@@ -69,8 +69,7 @@ export default function Home() {
         <header className="top">
           <span className="brand"><span aria-hidden="true">✷</span> Navidad</span>
           <nav className="section-nav" aria-label="Secciones de Navidad">
-            <a href="#chistes">Chistes</a>
-            <a href="#calendario">Calendario</a>
+            <a href="#cocteles">Cócteles</a>
           </nav>
           <button type="button" className="snow-toggle" aria-pressed={snow} onClick={() => setSnow(!snow)}>
             <span aria-hidden="true">❄</span> Nieve
@@ -95,8 +94,7 @@ export default function Home() {
           </ul>
         </section>
       </div>
-      <ChristmasJokes />
-      <Advent />
+      <ChristmasCocktails />
     </main>
   );
 }

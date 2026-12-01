@@ -199,16 +199,35 @@ h1 em {
 }
 .festive-section p { line-height: 1.55; }
 
-.joke-card, .advent-message {
-  padding: clamp(1.2rem, 4vw, 2.2rem);
+.cocktail-list { display: grid; gap: 1.5rem; margin: 2rem auto; }
+.cocktail-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  overflow: hidden;
   border: 1px solid #ffd49655;
-  border-radius: 1rem;
-  background: #ffffff0b;
+  border-radius: 1.15rem;
+  background: #fff4e70b;
+  text-align: left;
 }
-.joke-card { max-width: 34rem; margin: 2rem auto 0; }
-.joke-text { margin: 0 0 1.25rem; min-height: 4rem; display: grid; align-content: center; gap: .4rem; }
-.joke-text p { margin: 0; font-size: clamp(1.1rem, 3vw, 1.45rem); }
-.joke-text small { color: #ffe1bd; }
+
+.cocktail-card img { width: 100%; height: 100%; object-fit: cover; }
+.cocktail-details { padding: clamp(1.3rem, 4vw, 2rem); }
+.cocktail-details:only-child { grid-column: 1 / -1; }
+.cocktail-label { color: #ffd496; font-size: .875rem; }
+.cocktail-details h3 { margin: .35rem 0 1rem; font: 400 2.15rem/1.1 Georgia, serif; }
+.cocktail-details h4 { margin: 1rem 0 .5rem; font-size: 1rem; }
+.cocktail-details p { margin: 0; }
+.cocktail-details ul { margin: 0; padding: 0; list-style: none; }
+.cocktail-details li {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .4rem 0;
+  border-bottom: 1px solid #ffd49630;
+}
+.cocktail-details li span + span { color: #ffe1bd; text-align: right; }
+
+.cocktail-status { margin-bottom: 1.5rem; }
 .gold-button {
   border: 0;
   border-radius: 100px;
@@ -220,49 +239,13 @@ h1 em {
   cursor: pointer;
 }
 .gold-button:hover { background: #ffe7c6; }
-.gold-button:disabled { opacity: .65; cursor: wait; }
-
-.advent-section {
-  background: radial-gradient(ellipse at 50% 35%, #294339, #142b29 75%);
-  border-top: 1px solid #ffd49635;
-}
-
-.advent-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(.4rem, 1.8vw, .9rem);
-  margin: 2rem 0 1rem;
-}
-
-.advent-grid button {
-  display: grid;
-  place-content: center;
-  aspect-ratio: 1;
-  min-height: 3.75rem;
-  border: 1px solid #ffd49655;
-  border-radius: .7rem;
-  background: #3c5346;
-  color: #fff4e7;
-  font: 400 clamp(1.25rem, 4vw, 2.4rem)/1 Georgia, serif;
-  cursor: pointer;
-}
-
-.advent-grid button span { color: #ffd496; font-size: .75rem; margin-bottom: .35rem; }
-.advent-grid button:disabled { background: #203b34; color: #c5d0c9; cursor: default; }
-.advent-grid button:enabled:hover, .advent-grid button[aria-pressed="true"] {
-  background: #795241;
-  border-color: #ffd496;
-}
-.festive-section button:focus-visible, .back-top:focus-visible, .section-nav a:focus-visible {
+.gold-button:focus-visible, .back-top:focus-visible, .section-nav a:focus-visible {
   outline: 2px solid #ffd496;
   outline-offset: 3px;
 }
-.advent-message { margin-bottom: 1.5rem; padding: 1rem; min-height: 5.5rem; }
-.advent-message strong { color: #ffd496; }
-.advent-message p { margin: .25rem 0; }
 
 @media (max-width: 520px) {
   .top { flex-wrap: wrap; gap: .85rem; }
-  .section-nav { width: 100%; order: 1; }
-  .advent-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cocktail-card { grid-template-columns: minmax(0, 1fr); }
+  .cocktail-card img { aspect-ratio: 4 / 3; height: auto; }
 }
