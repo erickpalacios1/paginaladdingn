@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Advent, ChristmasJokes } from "./christmas-extras";
 
 function getCountdown(now: Date) {
   const year = now.getFullYear();
@@ -45,49 +46,57 @@ export default function Home() {
   }, []);
 
   return (
-    <main className="scene">
-      <div className="sky" aria-hidden="true">
-        {Array.from({ length: 60 }, (_, index) => (
-          <i className="star" key={index} style={{
-            left: `${(index * 67.31) % 100}%`,
-            top: `${(index * 29.37) % 93}%`,
-            opacity: 0.25 + (index % 5) * 0.15,
-            width: index % 9 === 0 ? 4 : 2,
-          }} />
-        ))}
-      </div>
-      {snow && <div className="snow" aria-hidden="true" />}
-      <div className="landscape" aria-hidden="true">
-        {trees.map(([left, bottom, height]) => (
-          <i className="tree" key={left} style={{ left: `${left}%`, bottom, height }} />
-        ))}
-        <div className="hill" />
-      </div>
-
-      <header className="top">
-        <span className="brand"><span aria-hidden="true">✷</span> Navidad</span>
-        <button type="button" className="snow-toggle" aria-pressed={snow} onClick={() => setSnow(!snow)}>
-          <span aria-hidden="true">❄</span> Nieve
-        </button>
-      </header>
-
-      <section className="countdown" aria-labelledby="title">
-        <div className="emblem" aria-hidden="true">✦</div>
-        <p className="date">
-          <time dateTime={countdown ? `${countdown.year}-12-25` : undefined}>
-            25 de diciembre{countdown ? ` de ${countdown.year}` : ""}
-          </time>
-        </p>
-        <h1 id="title">{countdown?.isChristmas ? "¡Feliz" : "Cuenta regresiva"} <em>{countdown?.isChristmas ? "Navidad!" : "para Navidad"}</em></h1>
-        <ul className="timer" aria-label="Tiempo restante">
-          {labels.map((label, index) => (
-            <li className="tile" key={label}>
-              <span className="number">{countdown ? String(countdown.values[index]).padStart(2, "0") : "–"}</span>
-              <span className="label">{label}</span>
-            </li>
+    <main>
+      <div className="scene">
+        <div className="sky" aria-hidden="true">
+          {Array.from({ length: 60 }, (_, index) => (
+            <i className="star" key={index} style={{
+              left: `${(index * 67.31) % 100}%`,
+              top: `${(index * 29.37) % 93}%`,
+              opacity: 0.25 + (index % 5) * 0.15,
+              width: index % 9 === 0 ? 4 : 2,
+            }} />
           ))}
-        </ul>
-      </section>
+        </div>
+        {snow && <div className="snow" aria-hidden="true" />}
+        <div className="landscape" aria-hidden="true">
+          {trees.map(([left, bottom, height]) => (
+            <i className="tree" key={left} style={{ left: `${left}%`, bottom, height }} />
+          ))}
+          <div className="hill" />
+        </div>
+
+        <header className="top">
+          <span className="brand"><span aria-hidden="true">✷</span> Navidad</span>
+          <nav className="section-nav" aria-label="Secciones de Navidad">
+            <a href="#chistes">Chistes</a>
+            <a href="#calendario">Calendario</a>
+          </nav>
+          <button type="button" className="snow-toggle" aria-pressed={snow} onClick={() => setSnow(!snow)}>
+            <span aria-hidden="true">❄</span> Nieve
+          </button>
+        </header>
+
+        <section className="countdown" aria-labelledby="title">
+          <div className="emblem" aria-hidden="true">✦</div>
+          <p className="date">
+            <time dateTime={countdown ? `${countdown.year}-12-25` : undefined}>
+              25 de diciembre{countdown ? ` de ${countdown.year}` : ""}
+            </time>
+          </p>
+          <h1 id="title">{countdown?.isChristmas ? "¡Feliz" : "Cuenta regresiva"} <em>{countdown?.isChristmas ? "Navidad!" : "para Navidad"}</em></h1>
+          <ul className="timer" aria-label="Tiempo restante">
+            {labels.map((label, index) => (
+              <li className="tile" key={label}>
+                <span className="number">{countdown ? String(countdown.values[index]).padStart(2, "0") : "–"}</span>
+                <span className="label">{label}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <ChristmasJokes />
+      <Advent />
     </main>
   );
 }
