@@ -1,110 +1,229 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
-const endpoint = "https://www.thecocktaildb.com/api/json/v1/1/search.php?s=eggnog";
+const base = "https://www.thecocktaildb.com/api/json/v1/1/";
+const filters = [["Rum", "Ron"], ["Cinnamon", "Canela"], ["Coffee", "Café"]];
 
-type Drink = Record<string, string | null | undefined> & {
+type Drink = {
   idDrink: string;
   strDrink: string;
+  strDrinkThumb: string | null;
+  strInstructionsES?: string | null;
+  strInstructions?: string | null;
 };
 
-type Recipes =
-  | { status: "loading" }
-  | { status: "error" }
-  | { status: "ready"; drinks: Drink[] };
+type Result<T> =
+  | { status: "loading" | "error" }
+  | { status: "ready"; data: T };
 
-const ingredientNames: Record<string, string> = {
-  Sherry: "Jerez",
-  "Powdered sugar": "Azúcar glas",
-  Egg: "Huevo",
-  Milk: "Leche",
-  Nutmeg: "Nuez moscada",
-};
+async function fetchDrinks(path: string, signal?: AbortSignal): Promise<Drink[]> {
+  const timeout = AbortSignal.timeout(8000);
+  const response = await fetch(base + path, {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (!response.ok) throw new Error("TheCocktailDB no respondió correctamente");
+  const data = await response.json() as { drinks: Drink[] | null | "None Found" };
+  if (data.drinks === null || data.drinks === "None Found") return [];
+  if (!Array.isArray(data.drinks)) throw new Error("Respuesta inesperada");
+  return data.drinks;
+}
+
+function useDrinks(path: string, enabled = true) {
+  const [result, setResult] = useState<Result<Drink[]>>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const request = new AbortController();
+    fetchDrinks(path, request.signal).then(
+      (data) => { if (!request.signal.aborted) setResult({ status: "ready", data }); },
+      () => { if (!request.signal.aborted) setResult({ status: "error" }); },
+    );
+    return () => request.abort();
+  }, [attempt, enabled, path]);
+
+  return {
+    result,
+    reload() {
+      setResult({ status: "loading" });
+      setAttempt((value) => value + 1);
+    },
+  };
+}
 
 export function ChristmasCocktails() {
-  const [recipes, setRecipes] = useState<Recipes>({ status: "loading" });
+  const [query, setQuery] = useState("");
+  const [mode, setMode] = useState("name");
+  const [selection, setSelection] = useState({ path: "search.php?s=eggnog", label: "Eggnog" });
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const term = query.trim();
+    if (!term || (mode === "letter" && !/^[a-z]$/i.test(term))) return;
+    const parameter = mode === "letter" ? "f" : "s";
+    setSelection({
+      path: `search.php?${parameter}=${encodeURIComponent(term)}`,
+      label: mode === "letter" ? `Inicial ${term.toUpperCase()}` : term,
+    });
+  }
+
+  return (
+    <main className="menu">
+      <header className="menu-header">
+        <div className="menu-spark" aria-hidden="true">✦</div>
+        <h1>Carta de Bebidas <em>Navideñas</em></h1>
+        <a href="#carta">Explorar la carta</a>
+      </header>
+
+      <DailyDrink />
+
+      <section className="catalog" id="carta" aria-labelledby="catalog-title">
+        <div className="catalog-header">
+          <h2 id="catalog-title">Explora la carta</h2>
+          <form onSubmit={search} className="search">
+            <select aria-label="Modo de búsqueda" value={mode} onChange={(event) => {
+              setMode(event.target.value);
+              setQuery("");
+            }}>
+              <option value="name">Por nombre</option>
+              <option value="letter">Por inicial</option>
+            </select>
+            <input type="search" aria-label={mode === "letter" ? "Inicial de la bebida" : "Nombre de la bebida"}
+              placeholder={mode === "letter" ? "Ej. A" : "Ej. Eggnog"}
+              value={query} onChange={(event) => setQuery(event.target.value)}
+              maxLength={mode === "letter" ? 1 : 80} pattern={mode === "letter" ? "[A-Za-z]" : undefined} required />
+            <button className="primary" type="submit">Buscar</button>
+          </form>
+          <div className="filters" aria-label="Filtrar por ingrediente" role="group">
+            {filters.map(([ingredient, label]) => {
+              const path = `filter.php?i=${ingredient}`;
+              return <button key={ingredient} type="button" aria-pressed={selection.path === path}
+                onClick={() => setSelection({ path, label })}>{label}</button>;
+            })}
+          </div>
+        </div>
+        <Results key={selection.path} path={selection.path} label={selection.label} />
+      </section>
+
+      <footer>Recetas y fotos de <a href="https://www.thecocktaildb.com/">TheCocktailDB</a></footer>
+    </main>
+  );
+}
+
+function DailyDrink() {
+  const [result, setResult] = useState<Result<Drink>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
-    const timeout = window.setTimeout(() => request.abort(), 8000);
-    let active = true;
+    const now = new Date();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join("-");
+    const storageKey = "christmas-daily-drink";
 
-    async function loadRecipes() {
+    async function loadDailyDrink() {
       try {
-        const response = await fetch(endpoint, { signal: request.signal });
-        if (!response.ok) throw new Error("Error de TheCocktailDB");
-        const data = await response.json() as { drinks: Drink[] | null };
-        if (active) setRecipes({ status: "ready", drinks: data.drinks ?? [] });
+        let cached: { date: string; drink: Drink } | undefined;
+        try {
+          cached = JSON.parse(localStorage.getItem(storageKey) ?? "null") ?? undefined;
+        } catch {}
+        const drink = cached?.date === date && cached.drink?.idDrink
+          ? cached.drink
+          : (await fetchDrinks("random.php", request.signal))[0];
+
+        if (!drink) throw new Error("Bebida del día no disponible");
+        if (request.signal.aborted) return;
+        setResult({ status: "ready", data: drink });
+        try {
+          localStorage.setItem(storageKey, JSON.stringify({ date, drink }));
+        } catch {}
       } catch {
-        if (active) setRecipes({ status: "error" });
-      } finally {
-        window.clearTimeout(timeout);
+        if (!request.signal.aborted) setResult({ status: "error" });
       }
     }
 
-    void loadRecipes();
+    const start = window.setTimeout(() => void loadDailyDrink(), 0);
     return () => {
-      active = false;
-      window.clearTimeout(timeout);
+      window.clearTimeout(start);
       request.abort();
     };
   }, [attempt]);
 
   return (
-    <section id="cocteles" className="festive-section" aria-labelledby="cocktails-title">
-      <div className="festive-inner">
-        <span className="ornament" aria-hidden="true">✦</span>
-        <h2 id="cocktails-title">Cócteles navideños</h2>
-        <p>Recetas de eggnog, el ponche de huevo tradicional de las fiestas.</p>
-
-        {recipes.status === "loading" && <p role="status">Cargando recetas…</p>}
-        {recipes.status === "error" && (
-          <div className="cocktail-status">
-            <p role="status">No se pudieron cargar las recetas.</p>
-            <button className="gold-button" type="button" onClick={() => {
-              setRecipes({ status: "loading" });
-              setAttempt((current) => current + 1);
-            }}>Reintentar</button>
-          </div>
-        )}
-        {recipes.status === "ready" && (
-          recipes.drinks.length === 0
-            ? <p role="status">No se encontraron recetas de eggnog.</p>
-            : <div className="cocktail-list">{recipes.drinks.map((drink) => <CocktailCard key={drink.idDrink} drink={drink} />)}</div>
-        )}
-        <a className="back-top" href="#title">Volver al contador</a>
+    <section className="daily" aria-labelledby="daily-title">
+      {result.status === "ready" && <DrinkPhoto drink={result.data} />}
+      <div className="daily-copy">
+        <h2 id="daily-title">La bebida del día</h2>
+        {result.status === "ready" ? (
+          <>
+            <h3>{result.data.strDrink}</h3>
+            <Preparation drink={result.data} />
+          </>
+        ) : <LoadStatus status={result.status} retry={() => {
+          setResult({ status: "loading" });
+          setAttempt((value) => value + 1);
+        }} />}
       </div>
     </section>
   );
 }
 
-function CocktailCard({ drink }: { drink: Drink }) {
-  const ingredients = Array.from({ length: 15 }, (_, index) => {
-    const name = drink[`strIngredient${index + 1}`]?.trim();
-    const measure = drink[`strMeasure${index + 1}`]?.trim();
-    return name ? [{ name: ingredientNames[name] ?? name, measure }] : [];
-  }).flat();
+function Results({ path, label }: { path: string; label: string }) {
+  const { result, reload } = useDrinks(path);
+  return (
+    <div className="results">
+      <h3>{label}</h3>
+      {result.status === "ready" ? (
+        result.data.length ? (
+          <div className="drink-grid">
+            {result.data.map((drink) => <DrinkCard key={drink.idDrink} drink={drink} />)}
+          </div>
+        ) : <p role="status">No encontramos bebidas. Prueba otra búsqueda.</p>
+      ) : <LoadStatus status={result.status} retry={reload} />}
+    </div>
+  );
+}
+
+function DrinkCard({ drink }: { drink: Drink }) {
+  const [open, setOpen] = useState(false);
+  const hasInstructions = Boolean(drink.strInstructionsES || drink.strInstructions);
+  const { result, reload } = useDrinks(`lookup.php?i=${encodeURIComponent(drink.idDrink)}`, open && !hasInstructions);
 
   return (
-    <article className="cocktail-card">
-      {drink.strDrinkThumb && (
-        <Image src={drink.strDrinkThumb} width={560} height={560} alt={drink.strDrink} unoptimized />
-      )}
-      <div className="cocktail-details">
-        {drink.strAlcoholic === "Alcoholic" && <span className="cocktail-label">Con alcohol</span>}
-        <h3>{drink.strDrink}</h3>
-        <h4>Ingredientes</h4>
-        <ul>
-          {ingredients.map(({ name, measure }, index) => (
-            <li key={index}><span>{name}</span>{measure && <span>{measure}</span>}</li>
-          ))}
-        </ul>
-        <h4>Preparación</h4>
-        <p lang={drink.strInstructionsES ? "es" : "en"}>{drink.strInstructionsES || drink.strInstructions}</p>
+    <article className="drink-card">
+      <DrinkPhoto drink={drink} />
+      <div className="drink-copy">
+        <h4>{drink.strDrink}</h4>
+        <details onToggle={(event) => { if (event.currentTarget.open) setOpen(true); }}>
+          <summary>Ver preparación</summary>
+          {hasInstructions ? <Preparation drink={drink} /> :
+            result.status === "ready" ? <Preparation drink={result.data[0]} /> :
+            open && <LoadStatus status={result.status} retry={reload} />}
+        </details>
       </div>
     </article>
+  );
+}
+
+function DrinkPhoto({ drink }: { drink: Drink }) {
+  return drink.strDrinkThumb
+    ? <Image src={drink.strDrinkThumb} width={560} height={560} alt={drink.strDrink} unoptimized />
+    : null;
+}
+
+function Preparation({ drink }: { drink?: Drink }) {
+  const spanish = drink?.strInstructionsES?.trim();
+  return <p lang={spanish || !drink?.strInstructions ? "es" : "en"}>
+    {spanish || drink?.strInstructions || "Preparación no disponible."}
+  </p>;
+}
+
+function LoadStatus({ status, retry }: { status: "loading" | "error"; retry: () => void }) {
+  return status === "loading" ? <p role="status">Cargando…</p> : (
+    <div>
+      <p role="status">No se pudo cargar el contenido.</p>
+      <button type="button" className="primary" onClick={retry}>Reintentar</button>
+    </div>
   );
 }

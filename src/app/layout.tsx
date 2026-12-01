@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Cuenta regresiva para Navidad",
-  description: "Descubre cuántos días, horas, minutos y segundos faltan para Navidad.",
+  title: "Carta de Bebidas Navideñas",
+  description: "Descubre la bebida del día y explora recetas para las fiestas.",
   icons: { icon: "/navidad.svg" },
 };
 
